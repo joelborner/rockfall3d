@@ -21,7 +21,7 @@ endif()
 # no particular optional model is required or forbidden by this test.
 string(JSON schema_type TYPE "${description}" interface_schema_version)
 string(JSON schema_version GET "${description}" interface_schema_version)
-if(NOT schema_type STREQUAL "NUMBER" OR NOT schema_version STREQUAL "1")
+if(NOT schema_type STREQUAL "NUMBER" OR NOT schema_version MATCHES "^[12]$")
     message(FATAL_ERROR "Unexpected interface schema: ${schema_version}")
 endif()
 string(JSON engine_id GET "${description}" engine id)

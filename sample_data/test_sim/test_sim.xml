@@ -9,7 +9,7 @@
     density="2500"
     random_orientations="3"/>
 
-<starts list="release_points.txt"/>
+<release list="release_points.txt" seed="12345"/>
 
 <simulation
     en="0"
@@ -17,9 +17,7 @@
     dt="0.002"
     dump_step="0.02"
     output_dir="output"
-    parallel_threads="1"
-    orientation_seed="12345"
-    roughness_seed="67890"/>
+    parallel_threads="1"/>
 
 <output>
   <trajectory
@@ -48,4 +46,5 @@
 
 <roughness
     raster="roughness_class.tif"
-    step_func="smoothstep"/>
+    step_func="smoothstep"
+    seed="67890"/>

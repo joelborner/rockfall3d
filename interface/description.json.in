@@ -1,5 +1,5 @@
 {
-  "interface_schema_version": 1,
+  "interface_schema_version": 2,
   "engine": {
     "id": "rockfall3d",
     "version": "@ROCKFALL3D_VERSION@",
@@ -8,7 +8,8 @@
     "source_dirty": @ENGINE_SOURCE_DIRTY@,
     "description_id": "sha256:@ENGINE_DESCRIPTION_HASH@"
   },
-  "managed_domains": ["rock.models"],
+  "managed_domains": ["rock.models", "rock.properties", "release.settings", "simulation", "numerics", "terrain.interactions", "terrain.roughness", "debug", "outputs"],
+  "inputs": {"release": {"element": "release", "list_attribute": "list"}},
   "sections": [
     {
       "id": "fragmentation",
@@ -81,6 +82,166 @@
         "emit_when": "enabled",
         "cardinality": "zero_or_one"
       }
+    },
+    {
+      "id": "rock_properties", "domain": "rock.properties", "target": "rock", "title": "Rock Properties", "order": 10,
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "density", "label": "Density", "type": "number", "unit": "kg/m3", "initial_value": 2500, "required": true, "exclusiveMinimum": 0, "binding": "rock_density", "xml": {"attribute": "density"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "rocks", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "release_orientations", "domain": "release.settings", "target": "release", "title": "Release Orientations", "order": 10,
+      "ui": {"group": {"id": "orientations", "title": "Release Orientations", "order": 10}},
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "random_orientations", "label": "Random orientations per release point", "type": "integer", "unit": "1", "initial_value": 10, "required": true, "minimum": 1, "maximum": 4294967295, "binding": "random_orientations", "xml": {"attribute": "random_orientations"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "rocks", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "orientation_seed", "domain": "release.settings", "target": "release", "title": "Orientation Randomness", "order": 20,
+      "ui": {"group": {"id": "orientations", "title": "Release Orientations", "order": 10}},
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "orientation_seed", "label": "Orientation seed (empty for random)", "type": "integer", "unit": "1", "initial_value": 12345, "required": false, "parser_default": null, "nullable": true, "minimum": 0, "maximum": 18446744073709551615, "binding": "orientation_seed", "xml": {"attribute": "seed"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "release", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "run_settings", "domain": "simulation", "target": "run", "title": "Run Settings", "order": 10,
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "dump_step", "label": "Recording interval", "type": "number", "unit": "s", "initial_value": 0.2, "required": true, "exclusiveMinimum": 0, "binding": "dump_step", "xml": {"attribute": "dump_step"}},
+        {"id": "parallel_threads", "label": "Parallel threads", "type": "integer", "unit": "1", "initial_value": 1, "required": false, "parser_default": 1, "minimum": 1, "maximum": 4294967295, "binding": "parallel_threads", "xml": {"attribute": "parallel_threads"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "simulation", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "simulation", "domain": "simulation", "target": "advanced_controls", "title": "Time Step and Restitution", "order": 10,
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "dt", "label": "Time step", "type": "number", "unit": "s", "initial_value": 0.002, "required": true, "exclusiveMinimum": 0, "binding": "dt", "xml": {"attribute": "dt"}},
+        {"id": "en", "label": "Normal restitution coefficient", "type": "number", "unit": "1", "initial_value": 0, "required": false, "parser_default": 0, "minimum": 0, "maximum": 1, "binding": "restitution_normal", "xml": {"attribute": "en"}},
+        {"id": "et", "label": "Tangential restitution coefficient", "type": "number", "unit": "1", "initial_value": 0, "required": false, "parser_default": 0, "minimum": 0, "maximum": 1, "binding": "restitution_tangential", "xml": {"attribute": "et"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "simulation", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "stop", "domain": "numerics", "target": "advanced_controls", "title": "Stopping Criteria", "order": 20,
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "max_time", "label": "Maximum simulation time", "type": "number", "unit": "s", "initial_value": 200, "required": true, "minimum": 0, "binding": "max_time", "xml": {"attribute": "max_time"}},
+        {"id": "max_steps", "label": "Maximum steps", "type": "integer", "unit": "1", "initial_value": 1000000, "required": true, "minimum": 0, "maximum": 4294967295, "binding": "max_steps", "xml": {"attribute": "max_steps"}},
+        {"id": "settle_min_steps", "label": "Minimum consecutive settle steps", "type": "integer", "unit": "1", "initial_value": 100, "required": true, "minimum": 0, "maximum": 4294967295, "binding": "settle_min_steps", "xml": {"attribute": "settle_min_steps"}},
+        {"id": "settle_linear_speed", "label": "Settle linear speed", "type": "number", "unit": "m/s", "initial_value": 0.1, "required": true, "minimum": 0, "binding": "settle_linear_speed", "xml": {"attribute": "settle_linear_speed"}},
+        {"id": "settle_angular_speed", "label": "Settle angular speed", "type": "number", "unit": "rad/s", "initial_value": 0.1, "required": true, "minimum": 0, "binding": "settle_angular_speed", "xml": {"attribute": "settle_angular_speed"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "stop", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "solver", "domain": "numerics", "target": "advanced_controls", "title": "Contact Solver", "order": 30,
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "type", "label": "Method", "type": "choice", "unit": "1", "initial_value": "jor-prox", "required": true, "choices": [{"value": "jor-prox", "label": "JOR-Prox"}, {"value": "sor-prox", "label": "SOR-Prox"}], "binding": "solver_type", "xml": {"attribute": "type"}},
+        {"id": "alpha", "label": "Relaxation parameter", "type": "number", "unit": "1", "initial_value": 0.5, "required": true, "exclusiveMinimum": 0, "binding": "solver_alpha", "xml": {"attribute": "alpha"}},
+        {"id": "atol", "label": "Absolute tolerance", "type": "number", "unit": "1", "initial_value": 1e-8, "required": true, "minimum": 0, "binding": "solver_atol", "xml": {"attribute": "atol"}},
+        {"id": "rtol", "label": "Relative tolerance", "type": "number", "unit": "1", "initial_value": 1e-6, "required": true, "minimum": 0, "binding": "solver_rtol", "xml": {"attribute": "rtol"}},
+        {"id": "maxiter", "label": "Maximum iterations", "type": "integer", "unit": "1", "initial_value": 10000, "required": true, "minimum": 1, "maximum": 4294967295, "binding": "solver_maxiter", "xml": {"attribute": "maxiter"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "solver", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "integrator", "domain": "numerics", "target": "advanced_controls", "title": "Rotational Integrator", "order": 40,
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "type", "label": "Method", "type": "choice", "unit": "1", "initial_value": "schweizer", "required": true, "choices": [{"value": "schweizer", "label": "Schweizer"}, {"value": "capobianco", "label": "Capobianco"}], "binding": "integrator_type", "xml": {"attribute": "type"}},
+        {"id": "atol", "label": "Absolute tolerance", "type": "number", "unit": "1", "initial_value": 1e-10, "required": false, "parser_default": 1e-10, "minimum": 0, "when": {"parameter": "type", "equals": "capobianco"}, "binding": "integrator_atol", "xml": {"attribute": "atol"}},
+        {"id": "rtol", "label": "Relative tolerance", "type": "number", "unit": "1", "initial_value": 1e-10, "required": false, "parser_default": 1e-10, "minimum": 0, "when": {"parameter": "type", "equals": "capobianco"}, "binding": "integrator_rtol", "xml": {"attribute": "rtol"}},
+        {"id": "maxiter", "label": "Maximum iterations", "type": "integer", "unit": "1", "initial_value": 50, "required": false, "parser_default": 50, "minimum": 1, "maximum": 4294967295, "when": {"parameter": "type", "equals": "capobianco"}, "binding": "integrator_maxiter", "xml": {"attribute": "maxiter"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "integrator", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "coulomb_friction", "domain": "terrain.interactions", "target": "terrain", "title": "Coulomb Friction", "order": 10,
+      "scopes": ["overall"], "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "slippage", "label": "Slippage-dependent friction", "type": "boolean", "unit": "1", "initial_value": false, "required": false, "parser_default": false, "binding": "slippage_dependent_friction", "xml": {"attribute": null}},
+        {"id": "mu", "label": "Friction coefficient", "type": "number", "unit": "1", "initial_value": 0.5, "required": true, "minimum": 0, "when": {"parameter": "slippage", "equals": false}, "binding": "mu", "xml": {"attribute": "mu"}},
+        {"id": "mumin", "label": "Minimum friction coefficient", "type": "number", "unit": "1", "initial_value": 0.2, "required": true, "minimum": 0, "when": {"parameter": "slippage", "equals": true}, "binding": "friction_mu_min", "xml": {"attribute": "mumin"}},
+        {"id": "mumax", "label": "Maximum friction coefficient", "type": "number", "unit": "1", "initial_value": 1.3, "required": true, "minimum": 0, "when": {"parameter": "slippage", "equals": true}, "binding": "friction_mu_max", "xml": {"attribute": "mumax"}},
+        {"id": "kappa", "label": "Slippage growth coefficient", "type": "number", "unit": "1/m", "initial_value": 0.7, "required": true, "minimum": 0, "when": {"parameter": "slippage", "equals": true}, "binding": "friction_kappa", "xml": {"attribute": "kappa"}},
+        {"id": "beta", "label": "Separation decay rate", "type": "number", "unit": "1/s", "initial_value": 20, "required": true, "minimum": 0, "when": {"parameter": "slippage", "equals": true}, "binding": "friction_beta", "xml": {"attribute": "beta"}}
+      ],
+      "rules": [{"operator": "greater_or_equal", "left": {"parameter": "mumax"}, "right": {"parameter": "mumin"}, "when": {"parameter": "slippage", "equals": true}, "message": "Maximum friction must be at least minimum friction."}],
+      "xml": {"parent_path": ["terrain"], "element": "interaction", "fixed_attributes": {"type": "coulomb_friction"}, "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "rolling_friction", "domain": "terrain.interactions", "target": "terrain", "title": "Rolling Resistance", "order": 20,
+      "scopes": ["overall"], "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "mu_r", "label": "Rolling resistance coefficient", "description": "Dimensionless coefficient, scaled internally by the equivalent rock radius. Zero disables rolling resistance.", "type": "number", "unit": "1", "initial_value": 0, "required": true, "minimum": 0, "binding": "rolling_friction_mu_r", "xml": {"attribute": "mu_r"}}
+      ],
+      "rules": [], "xml": {"parent_path": ["terrain"], "element": "interaction", "fixed_attributes": {"type": "rolling_friction"}, "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "roughness_generation", "domain": "terrain.roughness", "target": "terrain", "title": "Overall Roughness", "order": 30,
+      "scopes": ["overall", "polygon"], "adapter": "roughness_raster", "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "overall_enabled", "label": "Enable overall roughness", "type": "boolean", "unit": "1", "initial_value": false, "required": false, "parser_default": false, "binding": "roughness_overall_enabled", "xml": {"attribute": null}},
+        {"id": "scale", "label": "Overall roughness scale", "type": "number", "unit": "m", "initial_value": 0, "required": true, "minimum": 0, "when": {"parameter": "overall_enabled", "equals": true}, "binding": "roughness_overall_magnitude", "xml": {"attribute": null}}
+      ],
+      "rules": [], "xml": {"mode": "none"}
+    },
+    {
+      "id": "roughness_settings", "domain": "terrain.roughness", "target": "terrain", "title": "Roughness options", "order": 40,
+      "ui": {"visible_when": {"context": "roughness_available", "equals": true}},
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "step_func", "label": "Interpolation function", "type": "choice", "unit": "1", "initial_value": "smoothstep", "required": false, "parser_default": "smoothstep", "choices": [{"value": "linear", "label": "Linear"}, {"value": "smoothstep", "label": "Smoothstep"}, {"value": "smootherstep", "label": "Smootherstep"}], "binding": "roughness_step_func", "xml": {"attribute": "step_func"}},
+        {"id": "roughness_seed", "label": "Roughness seed (empty for random)", "type": "integer", "unit": "1", "initial_value": 67890, "required": false, "parser_default": null, "nullable": true, "minimum": 0, "maximum": 18446744073709551615, "binding": "roughness_seed", "xml": {"attribute": "seed"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "roughness", "mode": "merge_if_present", "emit_when": "enabled", "cardinality": "zero_or_one"}
+    },
+    {
+      "id": "debug", "domain": "debug", "target": "advanced_controls", "title": "Diagnostics", "order": 50,
+      "optional": false, "enabled_by_default": true,
+      "parameters": [
+        {"id": "timing_report", "label": "Write timing report", "type": "boolean", "unit": "1", "initial_value": false, "required": false, "parser_default": false, "binding": "performance_monitoring", "xml": {"attribute": "timing_report"}},
+        {"id": "terrain_export_enabled", "label": "Export terrain debug raster", "type": "boolean", "unit": "1", "initial_value": false, "required": false, "parser_default": false, "binding": "terrain_export_enabled", "xml": {"attribute": null}},
+        {"id": "terrain_export", "label": "Terrain export path", "type": "string", "unit": "1", "initial_value": "output/terrain_debug.asc", "required": true, "when": {"parameter": "terrain_export_enabled", "equals": true}, "binding": "terrain_export_relative_path", "xml": {"attribute": "terrain_export"}},
+        {"id": "terrain_export_resolution", "label": "Terrain export resolution", "type": "number", "unit": "m", "initial_value": 0.1, "required": true, "exclusiveMinimum": 0, "when": {"parameter": "terrain_export_enabled", "equals": true}, "binding": "terrain_export_resolution", "xml": {"attribute": "terrain_export_resolution"}}
+      ],
+      "rules": [], "xml": {"parent_path": [], "element": "debug", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
     }
-  ]
+  ],
+  "outputs": {
+    "formats": [{"value": "binary", "label": "Binary"}, {"value": "text", "label": "Text"}],
+    "trajectory_metrics": [
+      {"id": "time", "label": "Time", "unit": "s", "fields": ["time"]},
+      {"id": "position", "label": "Position (XYZ)", "unit": "m", "fields": ["x", "y", "z"]},
+      {"id": "orientation", "label": "Orientation (quaternion)", "unit": "1", "fields": ["qw", "qx", "qy", "qz"]},
+      {"id": "vtot", "label": "Resultant velocity", "unit": "m/s", "fields": ["vtot"]},
+      {"id": "velocity_xyz", "label": "Velocity (XYZ)", "unit": "m/s", "fields": ["vx", "vy", "vz"]},
+      {"id": "wtot", "label": "Resultant angular velocity", "unit": "rad/s", "fields": ["wtot"]},
+      {"id": "angular_velocity_xyz", "label": "Angular velocity (XYZ)", "unit": "rad/s", "fields": ["wx", "wy", "wz"]},
+      {"id": "ekin_trans", "label": "Translational kinetic energy", "unit": "J", "fields": ["ekin_trans"]},
+      {"id": "ekin_rot", "label": "Rotational kinetic energy", "unit": "J", "fields": ["ekin_rot"]},
+      {"id": "ekin_tot", "label": "Total kinetic energy", "unit": "J", "fields": ["ekin_tot"]},
+      {"id": "jumpH", "label": "Jump height", "unit": "m", "fields": ["jumpH"]},
+      {"id": "mass", "label": "Retained rock mass", "unit": "kg", "fields": ["mass"]},
+      {"id": "shape_index", "label": "Fragment shape index", "unit": "1", "fields": ["shape_index"]}
+    ],
+    "raster_metrics": [
+      {"id": "count", "label": "Number of rocks", "unit": "1", "statistics": false},
+      {"id": "x", "label": "X coordinate", "unit": "m"}, {"id": "y", "label": "Y coordinate", "unit": "m"}, {"id": "z", "label": "Z coordinate", "unit": "m"},
+      {"id": "vx", "label": "X velocity", "unit": "m/s"}, {"id": "vy", "label": "Y velocity", "unit": "m/s"}, {"id": "vz", "label": "Z velocity", "unit": "m/s"}, {"id": "vtot", "label": "Resultant velocity", "unit": "m/s"},
+      {"id": "wx", "label": "X angular velocity", "unit": "rad/s"}, {"id": "wy", "label": "Y angular velocity", "unit": "rad/s"}, {"id": "wz", "label": "Z angular velocity", "unit": "rad/s"}, {"id": "wtot", "label": "Resultant angular velocity", "unit": "rad/s"},
+      {"id": "ekin_trans", "label": "Translational kinetic energy", "unit": "J"}, {"id": "ekin_rot", "label": "Rotational kinetic energy", "unit": "J"}, {"id": "ekin_tot", "label": "Total kinetic energy", "unit": "J"}, {"id": "jumpH", "label": "Jump height", "unit": "m"}
+    ],
+    "statistics": ["min", "max", "sum", "mean", "median", "percentile"],
+    "percentile_range": [0, 100], "percentile_min_exclusive": true, "same_raster_resolution": true,
+    "shape_metrics": [{"id": "deposition", "label": "Deposition points"}]
+  }
 }

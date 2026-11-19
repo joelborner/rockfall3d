@@ -111,8 +111,11 @@ GUI integrations can query the selected executable's supported parameter section
 ```
 
 This prints an embedded JSON description without running a simulation or creating
-files. The initial catalogue covers optional rock models only; this experimental
-branch advertises Fragmentation, disabled by default. See the [interface contract](docs/interface-description.md)
+files. The catalogue describes simulation settings, terrain interactions, numerical
+methods and output choices. This experimental branch additionally advertises an
+optional Fragmentation group in the Rock tab, disabled by default, plus trajectory
+outputs for retained rock mass (`mass`) and fragment geometry index (`shape_index`).
+See the [interface contract](docs/interface-description.md)
 for partial coverage and compatibility behaviour. Interface-command tests run
 through CTest using CMake; the plugin project owns form and XML-mapping tests.
 
@@ -124,9 +127,9 @@ The file referenced by `<rocks list="..."/>` contains one rock point-cloud path 
 
 - relative paths are resolved relative to the list file location
 
-### Start points file
+### Release points file
 
-The file referenced by `<starts list="..."/>` contains:
+The file referenced by `<release list="..."/>` contains:
 
 ```text
 X Y Z dz
@@ -146,7 +149,7 @@ Required tags:
 
 - `<terrain/>`
 - `<rocks/>`
-- `<starts/>`
+- `<release/>`
 - `<simulation/>`
 - `<stop/>`
 - `<integrator/>`
@@ -222,13 +225,21 @@ Required attributes:
 | `density` | Rock density in `kg/m^3` |
 | `random_orientations` | Number of random orientations per rock/start point |
 
-### `<starts/>`
+### `<release/>`
 
 Required attributes:
 
 | Attribute | Meaning |
 |---|---|
-| `list` | Path to the start point list file (`.txt`) |
+| `list` | Path to the release point list file (`.txt`) |
+
+Optional attributes:
+
+| Attribute | Default if omitted | Meaning |
+|---|---|---|
+| `seed` | Legacy simulation seed if provided, otherwise random device | Random orientation seed, unsigned integer from `0` to `18446744073709551615` |
+
+`<starts/>` remains accepted as a legacy alias. Do not specify both tags.
 
 ### `<simulation/>`
 
@@ -248,8 +259,10 @@ Optional attributes:
 | `et` | `0` | Tangential restitution coefficient, must be in `[0,1]` |
 | `parallel_threads` | `1` | Number of parallel worker threads requested |
 | `random_seed` | random device | Fallback seed for both orientation and roughness if dedicated seeds are omitted |
-| `orientation_seed` | `random_seed` if provided, otherwise random device | Seed for random orientations |
-| `roughness_seed` | `random_seed` if provided, otherwise random device | Seed for roughness realization |
+| `orientation_seed` | `random_seed` if provided, otherwise random device | Legacy orientation seed; use `<release seed="..."/>` instead |
+| `roughness_seed` | `random_seed` if provided, otherwise random device | Legacy roughness seed; use `<roughness seed="..."/>` instead |
+
+Seeds on `<release/>` and `<roughness/>` take precedence over simulation-level seeds.
 
 For backward compatibility, constant friction may instead be supplied as `mu`
 on `<simulation/>` when no `coulomb_friction` terrain interaction is present.
@@ -321,6 +334,7 @@ Optional attributes:
 | Attribute | Default if omitted | Meaning |
 |---|---|---|
 | `step_func` | `smoothstep` | Interpolation method used in the roughness model. Current options: `linear`, `smoothstep`, `smootherstep` |
+| `seed` | Legacy simulation seed if provided, otherwise random device | Roughness realization seed, unsigned integer from `0` to `18446744073709551615` |
 
 Notes on roughness raster:
  - Grid size of the roughness raster should be at least 2x bigger than its highest value.
@@ -473,7 +487,7 @@ Notes:
     density="2500"
     random_orientations="100"/>
 
-<starts list="data/start_points.txt"/>
+<release list="data/start_points.txt" seed="12345"/>
 
 <simulation
     dt="0.002"
@@ -481,9 +495,7 @@ Notes:
     en="0.0"
     et="0.0"
     output_dir="output"
-    parallel_threads="20"
-    orientation_seed="12345"
-    roughness_seed="67890"/>
+    parallel_threads="20"/>
 
 <stop
     max_time="200.0"
@@ -503,7 +515,8 @@ Notes:
 
 <roughness
     raster="data/roughness_grid_size.tif"
-    step_func="smoothstep"/>
+    step_func="smoothstep"
+    seed="67890"/>
 
 <!-- Illustrative fragmentation values; calibrate for the intended material. -->
 <fragmentation

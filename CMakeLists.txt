@@ -161,11 +161,16 @@ if(BUILD_TESTING)
             "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/fragmentation interface test/$<CONFIG>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/fragmentation_interface_test.cmake"
     )
+    add_executable(seed_config_tests tests/seed_config_tests.cpp)
+    target_include_directories(seed_config_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/rockfall3d)
+    target_link_libraries(seed_config_tests PRIVATE Eigen3::Eigen)
+    add_test(NAME seed_config_tests COMMAND seed_config_tests
+        "${CMAKE_CURRENT_BINARY_DIR}/seed config test/$<CONFIG>")
 endif()
 
 if(ROCKFALL3D_WITH_GDAL)
     find_package(GDAL REQUIRED)
-    foreach(target IN ITEMS rockfall3d fragmentation_config_tests)
+    foreach(target IN ITEMS rockfall3d fragmentation_config_tests seed_config_tests)
         if(TARGET ${target})
             target_compile_definitions(${target} PRIVATE WITH_GDAL)
             if(TARGET GDAL::GDAL)

@@ -1,10 +1,20 @@
 #pragma once
 
 #include <string_view>
+#include <ostream>
 
 namespace rockfall3d {
 
 /// Embedded executable capabilities; no scenario or filesystem access is needed.
-inline constexpr std::string_view interface_description_json = R"rf3d_json(@INTERFACE_JSON@)rf3d_json";
+inline constexpr std::string_view interface_description_chunks[] = {
+@INTERFACE_JSON_CPP@
+};
+
+inline void write_interface_description(std::ostream& output)
+{
+    for (const auto chunk : interface_description_chunks) {
+        output.write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+    }
+}
 
 } // namespace rockfall3d
