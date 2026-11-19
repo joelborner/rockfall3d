@@ -37,8 +37,11 @@ file(MAKE_DIRECTORY "${ROCKFALL3D_GENERATED_DIR}")
 configure_file("${interface_source}"
     "${ROCKFALL3D_GENERATED_DIR}/interface-description.json" @ONLY)
 file(READ "${ROCKFALL3D_GENERATED_DIR}/interface-description.json" INTERFACE_JSON)
+# Individual literals stay small for MSVC even as the catalogue grows.
+string(REPLACE "\n" "\n)rf3d_json\",\nR\"rf3d_json(" INTERFACE_JSON_CPP "${INTERFACE_JSON}")
+set(INTERFACE_JSON_CPP "R\"rf3d_json(${INTERFACE_JSON_CPP})rf3d_json\"")
 string(JSON schema_version GET "${INTERFACE_JSON}" interface_schema_version)
-if(NOT schema_version EQUAL 1)
+if(NOT schema_version EQUAL 1 AND NOT schema_version EQUAL 2)
     message(FATAL_ERROR "Unsupported interface_schema_version: ${schema_version}")
 endif()
 configure_file("${ROCKFALL3D_SOURCE_DIR}/cmake/interface_description.hpp.in"

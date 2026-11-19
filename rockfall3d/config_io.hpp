@@ -251,6 +251,17 @@ inline T parse_number(const std::string& text, const std::string& fieldName)
     return value;
 }
 
+inline std::uint64_t parse_seed(const std::string& text, const std::string& fieldName)
+{
+    const auto value = trim_copy(text);
+    if (value.empty() || !std::all_of(value.begin(), value.end(), [](unsigned char c) {
+        return c >= '0' && c <= '9';
+    })) {
+        throw std::runtime_error(fieldName + " must be an unsigned decimal integer");
+    }
+    return parse_number<std::uint64_t>(value, fieldName);
+}
+
 // converts a string into a boolean and validates boolean
 inline bool parse_bool(const std::string& text, const std::string& fieldName)
 {
@@ -621,7 +632,12 @@ inline BatchSimulationConfig load_batch_simulation_config(const fs::path& config
     if (terrainSelfClosingTag) terrainTag = *terrainSelfClosingTag;
     if (terrainBlock) terrainTag = terrainBlock->attrs;
     const auto rocksTag = find_tag_attributes(xml, "rocks");
-    const auto startsTag = find_tag_attributes(xml, "starts");
+    auto releaseTag = find_tag_attributes(xml, "release");
+    const auto legacyStartsTag = find_tag_attributes(xml, "starts");
+    if (releaseTag && legacyStartsTag) {
+        throw std::runtime_error("define release points once, using <release/>, not both <release/> and <starts/>");
+    }
+    if (!releaseTag) releaseTag = legacyStartsTag;
     const auto simulationTag = find_tag_attributes(xml, "simulation");
     const auto stopTag = find_tag_attributes(xml, "stop");
     const auto solverTag = find_tag_attributes(xml, "solver");
@@ -630,8 +646,8 @@ inline BatchSimulationConfig load_batch_simulation_config(const fs::path& config
     const auto outputTag = find_tag_block(xml, "output");
     const auto debugTag = find_tag_attributes(xml, "debug");
 
-    if (!terrainTag || !rocksTag || !startsTag || !simulationTag || !stopTag || !solverTag || !integratorTag) {
-        throw std::runtime_error("config XML must contain <terrain>, <rocks/>, <starts/>, <simulation/>, <stop/>, <integrator/>, and <solver/> tags");
+    if (!terrainTag || !rocksTag || !releaseTag || !simulationTag || !stopTag || !solverTag || !integratorTag) {
+        throw std::runtime_error("config XML must contain <terrain>, <rocks/>, <release/>, <simulation/>, <stop/>, <integrator/>, and <solver/> tags");
     }
 
     cfg.demPath = resolve_relative(baseDir, require_attr(*terrainTag, "dem", "terrain"));
@@ -712,7 +728,7 @@ inline BatchSimulationConfig load_batch_simulation_config(const fs::path& config
     cfg.randomOrientations = parse_number<std::uint32_t>(require_attr(*rocksTag, "random_orientations", "rocks"), "random_orientations");
     if (cfg.randomOrientations == 0) throw std::runtime_error("random_orientations must be at least 1");
 
-    cfg.startPointsPath = resolve_relative(baseDir, require_attr(*startsTag, "list", "starts"));
+    cfg.startPointsPath = resolve_relative(baseDir, require_attr(*releaseTag, "list", "release"));
 
     if (const auto legacyMuAttr = optional_attr(*simulationTag, "mu")) {
         if (foundCoulombFriction) {
@@ -757,13 +773,22 @@ inline BatchSimulationConfig load_batch_simulation_config(const fs::path& config
         cfg.parallelThreads = parse_number<std::uint32_t>(*workersAttr, "parallel_processes");
     }
     if (const auto seedAttr = optional_attr(*simulationTag, "random_seed")) {
-        cfg.randomSeed = parse_number<std::uint64_t>(*seedAttr, "random_seed");
+        cfg.randomSeed = parse_seed(*seedAttr, "random_seed");
     }
     if (const auto seedAttr = optional_attr(*simulationTag, "orientation_seed")) {
-        cfg.orientationSeed = parse_number<std::uint64_t>(*seedAttr, "orientation_seed");
+        cfg.orientationSeed = parse_seed(*seedAttr, "orientation_seed");
     }
     if (const auto seedAttr = optional_attr(*simulationTag, "roughness_seed")) {
-        cfg.roughnessSeed = parse_number<std::uint64_t>(*seedAttr, "roughness_seed");
+        cfg.roughnessSeed = parse_seed(*seedAttr, "roughness_seed");
+    }
+    // Component-local seeds take precedence over legacy simulation attributes.
+    if (const auto seedAttr = optional_attr(*releaseTag, "seed")) {
+        cfg.orientationSeed = parse_seed(*seedAttr, "release seed");
+    }
+    if (roughnessTag) {
+        if (const auto seedAttr = optional_attr(*roughnessTag, "seed")) {
+            cfg.roughnessSeed = parse_seed(*seedAttr, "roughness seed");
+        }
     }
     if (!cfg.orientationSeed && cfg.randomSeed) cfg.orientationSeed = cfg.randomSeed;
     if (!cfg.roughnessSeed && cfg.randomSeed) cfg.roughnessSeed = cfg.randomSeed;

@@ -1,4 +1,59 @@
-# Executable Interface Description, Version 1
+# Executable Interface Description
+
+## Version 2: Complete Parameter Catalogue
+
+The current executable emits schema version **2**. Version 1 remains the optional
+rock-model pilot described below; the plugin supports both. Version 2 covers rock
+density, orientations, seeds, recording interval, parallel execution, time step,
+restitution, stopping criteria, solver/integrator settings, friction, roughness
+settings, diagnostics and output choices. This branch advertises no fragmentation.
+Geometry loading, DEM preprocessing, polygon sampling, raster request editing,
+previews and animation remain specialised plugin workflows.
+
+Version 2 adds these declarative features:
+
+| Feature | Definition |
+| --- | --- |
+| Typed fields | `number`, `integer`, `boolean`, `choice`, `string`. Integers never pass through floating point. |
+| Choice values | `choices: [{"value": "sor-prox", "label": "SOR-Prox"}, ...]`. |
+| Optional values | `nullable: true` accepts `null`; the writer omits the attribute. Empty seed inputs mean random. |
+| Conditional fields/rules | `when: {"parameter": "type", "equals": "capobianco"}` controls visibility, validation and serialization. Inactive values remain stored. |
+| Additional comparison | `greater_or_equal` alongside `greater_than`. |
+| Fixed XML attributes | `fixed_attributes: {"type": "coulomb_friction"}` selects a particular interaction. |
+| Shared elements | `xml.mode: "merge"` replaces only owned attributes. Sections can own disjoint attributes of one element, preserving staged paths. |
+| Existing optional elements | `xml.mode: "merge_if_present"` updates an element only when preprocessing created it, such as roughness. |
+| Preprocessing-only controls | `xml.mode: "none"` supplies values to a recognised adapter without writing an element. |
+| Control-only fields | `xml.attribute: null` represents a mode/enable selector. |
+| Integration bindings | `binding` names an existing scenario property used by GIS tools or legacy XML support. New ordinary parameters need no binding. |
+| Terrain scopes | `scopes` describes permitted areas. Friction supports `overall` only; roughness also supports existing polygon preprocessing. |
+| Shared visual groups | `ui.group: {"id": "orientations", "title": "Release Orientations", "order": 10}` groups non-optional sections on the same target, independently of XML destinations. |
+| Combined conditions | `when` supports nested `all`, `any`, `not` over section-local `parameter`/`equals` leaves. The evaluator is shared by forms, validation and serialization. |
+| Section presentation | `ui.visible_when` supports the same conditions plus the GIS context `roughness_available`; it changes visibility only, not XML presence. |
+
+Slippage-dependent friction emits `mumin`, `mumax`, `kappa`, `beta` and omits
+`mu`. Schweizer emits no Capobianco-only tolerances. Rules contain no expressions
+to evaluate. Seed integers cover the full unsigned 64-bit range without rounding.
+
+The top-level `outputs` object contains `formats`, `trajectory_metrics`,
+`raster_metrics`, `statistics`, `shape_metrics`, `percentile_range`, and
+`same_raster_resolution`. Trajectory metrics have `id`, `label`, `unit`, and
+ordered `fields` naming accepted XML metrics. Count declares `statistics: false`.
+Unavailable experimental/diagnostic metrics are excluded. `percentile_min_exclusive`
+marks the lower endpoint of `percentile_range` as excluded, matching the parser's
+`0 < p <= 100` requirement.
+
+The catalogue and C++ parser remain separate definitions in this repository.
+Ordinary additions no longer require feature-specific plugin forms. Existing
+version-1 executables keep scalar controls for domains outside their catalogue.
+The top-level `inputs.release` mapping declares the release-point element and its
+list attribute. The current catalogue uses `<release list="..." seed="..."/>`
+for orientations and `<roughness raster="..." seed="..."/>` for roughness.
+Interpolation and seed belong to one JSON-defined **Roughness options** section.
+The parser still accepts `<starts/>` and simulation-level legacy seeds; local
+seeds take precedence. The plugin maps legacy imports to the selected executable's
+declared destinations. The numerical implementation and binary format are unchanged.
+
+## Version 1 Reference
 
 ## Command and Coverage
 
@@ -16,10 +71,9 @@ users do not need a JSON sidecar. The generated copy in the build directory is
 for inspection only. Capability selection must describe actual compiled support,
 never infer it from branch names or filenames of selected executables.
 
-This pilot manages only **optional rock models**, domain `rock.models`. The
-current branch does not implement fragmentation and therefore returns an empty
-`sections` list. This does not disable existing density, scaling, release,
-terrain, numerical or output controls: those are outside the managed domain.
+The version-1 pilot manages only **optional rock models**, domain `rock.models`.
+An empty section list there does not disable settings outside that domain.
+Version 2 declares its additional managed domains explicitly.
 
 ## Document
 

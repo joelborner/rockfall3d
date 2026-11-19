@@ -927,7 +927,7 @@ int main(int argc, char** argv)
 
     try {
         if (std::string_view(argv[1]) == "--describe-interface") {
-            std::cout << rockfall3d::interface_description_json;
+            rockfall3d::write_interface_description(std::cout);
             return std::cout ? 0 : 1;
         }
 
