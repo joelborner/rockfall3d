@@ -8,6 +8,8 @@
 #include "rolling_friction.hpp"
 #include "sor_solver.hpp"
 #include "terrain_interactions.hpp"
+#include "obstacle_collision.hpp"
+#include "contact_parameters.hpp"
 
 #include <optional>
 
@@ -87,6 +89,8 @@ struct TimeStepperWorkspace
 {
     TerrainQueryWorkspace terrain;
     ContactSolverWorkspace solver;
+    ObstacleQueryWorkspace obstacles;
+    std::vector<ContactCoefficients> contactCoefficients;
 };
 
 class TimeStepper
@@ -94,6 +98,9 @@ class TimeStepper
 public:
     RotationalIntegratorSettings integrator;
     TerrainInteractionSettings terrainInteractions;
+    const ObstacleScene* obstacles{ nullptr };
+    std::size_t obstacleRockIndex{}, obstacleRunIndex{};
+    std::ostream* obstacleContactLog{ nullptr };
 
     // Contact solver variant and shared scalar iteration parameters.
     ContactSolverType solverType = ContactSolverType::JorProx;

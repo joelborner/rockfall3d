@@ -1,6 +1,7 @@
 #pragma once
 #include "deposition_output.hpp"
 #include "math_alias.hpp"
+#include "obstacle_io.hpp"
 #include "raster_output.hpp"
 #include "terrain.hpp"
 #include "time_stepper.hpp"
@@ -58,6 +59,7 @@ struct BatchSimulationConfig
     std::optional<fs::path> terrainExportPath;
     std::optional<Real> terrainExportResolution;
     bool writeTimingReport{ false };
+    ObstacleInputConfig obstacles;
     std::optional<RasterOutputConfig> rasterOutput;
     std::optional<DepositionPointOutputConfig> depositionPointOutput;
 
@@ -645,6 +647,47 @@ inline BatchSimulationConfig load_batch_simulation_config(const fs::path& config
     const auto roughnessTag = find_tag_attributes(xml, "roughness");
     const auto outputTag = find_tag_block(xml, "output");
     const auto debugTag = find_tag_attributes(xml, "debug");
+
+    // Reject misspelled obstacle inputs rather than silently running without them.
+    const std::string obstacleXml=std::regex_replace(xml,std::regex(R"(<!--[\s\S]*?-->)"),"");
+    const std::regex obstacleOpening(R"(<\s*obstacles\b)",std::regex::icase);
+    std::size_t obstacleDefinitions=0;
+    for (std::sregex_iterator it(obstacleXml.begin(),obstacleXml.end(),obstacleOpening),end;it!=end;++it)
+        ++obstacleDefinitions;
+    if (obstacleDefinitions>1) throw std::runtime_error("define at most one <obstacles> block");
+    auto obstacleBlock=find_tag_block(obstacleXml,"obstacles");
+    if (!obstacleBlock) {
+        if (const auto tag=find_tag_attributes(obstacleXml,"obstacles")) obstacleBlock=XmlTagBlock{*tag,""};
+        else if (obstacleDefinitions) throw std::runtime_error("unclosed <obstacles> block");
+    }
+    if (obstacleBlock) {
+        for (const auto& attr:obstacleBlock->attrs)
+            if (attr.first!="grid_cell_size" && attr.first!="tree_sides" && attr.first!="contact_log")
+                throw std::runtime_error("unknown obstacles attribute: "+attr.first);
+        if (const auto cell = optional_attr(obstacleBlock->attrs, "grid_cell_size"))
+            cfg.obstacles.gridCellSize = parse_number<Real>(*cell, "obstacles grid_cell_size");
+        if (const auto sides = optional_attr(obstacleBlock->attrs, "tree_sides"))
+            cfg.obstacles.treeSides = parse_number<std::uint32_t>(*sides, "obstacles tree_sides");
+        if (const auto log = optional_attr(obstacleBlock->attrs, "contact_log"))
+            cfg.obstacles.contactLog = parse_bool(*log, "obstacles contact_log");
+        if (!std::isfinite(cfg.obstacles.gridCellSize) || cfg.obstacles.gridCellSize <= Real(0))
+            throw std::runtime_error("obstacles grid_cell_size must be finite and positive");
+        if (cfg.obstacles.treeSides < 8 || cfg.obstacles.treeSides > 256)
+            throw std::runtime_error("obstacles tree_sides must be in [8,256]");
+        const auto remaining=std::regex_replace(obstacleBlock->innerXml,
+            std::regex(R"(<\s*(trees|custom)\b[^>]*/\s*>)",std::regex::icase),"");
+        if (!trim_copy(remaining).empty())
+            throw std::runtime_error("obstacles accepts only self-closing <trees list=.../> and <custom list=.../> children");
+        for (const std::string kind:{"trees","custom"}) {
+            for (const auto& tag:find_all_tag_attributes(obstacleBlock->innerXml,kind)) {
+                const auto& list=require_attr(tag,"list",kind);
+                if (tag.size()!=1 || trim_copy(list).empty())
+                    throw std::runtime_error(kind+" requires a nonempty list attribute only");
+                auto& lists=kind=="trees" ? cfg.obstacles.treeLists : cfg.obstacles.customLists;
+                lists.push_back(resolve_relative(baseDir,list));
+            }
+        }
+    }
 
     if (!terrainTag || !rocksTag || !releaseTag || !simulationTag || !stopTag || !solverTag || !integratorTag) {
         throw std::runtime_error("config XML must contain <terrain>, <rocks/>, <release/>, <simulation/>, <stop/>, <integrator/>, and <solver/> tags");

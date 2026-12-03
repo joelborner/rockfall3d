@@ -21,6 +21,7 @@ joel.borner@slf.ch
 - shared-memory, thread-based parallel execution
 - trajectory and/or raster output
 - optional terrain export and debugging options
+- optional static convex obstacles and tree-file input ([prototype guide](docs/obstacle-collision.md))
 
 ## Repository Layout
 
@@ -49,6 +50,7 @@ joel.borner@slf.ch
 - a C++17 compiler
 - Eigen 3.4.x
 - GDAL
+- Bullet Collision 3.x, built with double precision (default obstacle-enabled build)
 
 ## Platform
 
@@ -89,6 +91,10 @@ cmake --build build\windows-release --config Release
 ```
 
 If CMake does not find Eigen automatically, add `-DEIGEN3_INCLUDE_DIR=...` to the configure command.
+
+Obstacle support is enabled by default; manifest-mode CMake builds request the
+`obstacles` dependency feature automatically. For a terrain-only build without
+Bullet, configure with `-DROCKFALL3D_WITH_OBSTACLES=OFF`.
 
 The executable is written to:
 

@@ -1,9 +1,11 @@
 #pragma once
+#include "contact_parameters.hpp"
 #include "math_alias.hpp"
 #include "rolling_friction.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 struct ContactSolverWorkspace
 {
@@ -35,6 +37,10 @@ struct ContactSolverWorkspace
             WN.resize(6, nI);
             WT1.resize(6, nI);
             WT2.resize(6, nI);
+        }
+        // Terrain assembly resizes W to its active set. Track mobility scratch
+        // independently so a small mixed patch cannot shrink its high-water mark.
+        if (MWN.cols() < nI) {
             MWN.resize(6, nI);
             MWT1.resize(6, nI);
             MWT2.resize(6, nI);
@@ -58,6 +64,8 @@ struct ContactSolverWorkspace
         if (WR1.cols() < nI) {
             WR1.resize(6, nI);
             WR2.resize(6, nI);
+        }
+        if (MWR1.cols() < nI) {
             MWR1.resize(6, nI);
             MWR2.resize(6, nI);
         }
@@ -92,15 +100,36 @@ struct JorProjectResult
 ///
 /// Existing relaxation scales and stopping norms are retained. Convergence
 /// measures impulse-iterate change, not an independent contact-law residual.
-template <bool RollingEnabled>
+/// PerContact=true reads nN coefficients in active-contact order instead of
+/// the scalar material parameters; the default specialization ignores them.
+template <bool RollingEnabled, bool PerContact = false>
 inline JorProjectResult jor_project(ContactSolverWorkspace& ws,
     std::size_t nN,
     const Mat6& mobility, const Vec6& freeVelocity, const Vec6& uA,
     Real mu, Real muR, Real alpha,
     Real epsilonN, Real epsilonT,
-    Real atol, Real rtol, std::uint32_t maxiter)
+    Real atol, Real rtol, std::uint32_t maxiter,
+    const ContactCoefficients* coefficients = nullptr)
 {
+    if constexpr (PerContact) {
+        if (coefficients == nullptr) {
+            throw std::invalid_argument("jor_project requires per-contact coefficients");
+        }
+    }
     if (nN == 0) return { freeVelocity, true };
+
+    const bool zeroRestitution = [&]() {
+        if constexpr (PerContact) {
+            for (std::size_t j = 0; j < nN; ++j) {
+                if (coefficients[j].epsilonN != Real(0)
+                    || coefficients[j].epsilonT != Real(0)) return false;
+            }
+            return true;
+        }
+        else {
+            return epsilonN == Real(0) && epsilonT == Real(0);
+        }
+    }();
 
     const Eigen::Index nNI = static_cast<Eigen::Index>(nN);
     auto WN = ws.WN.leftCols(nNI);
@@ -155,7 +184,6 @@ inline JorProjectResult jor_project(ContactSolverWorkspace& ws,
         rT = alpha / maxDiagT;
     }
 
-    const bool zeroRestitution = epsilonN == Real(0) && epsilonT == Real(0);
     if (!zeroRestitution) {
         gammaNA.matrix().noalias() = WN.transpose() * uA;
         gammaT1A.matrix().noalias() = WT1.transpose() * uA;
@@ -189,33 +217,37 @@ inline JorProjectResult jor_project(ContactSolverWorkspace& ws,
         Real scalePN2 = Real(0), scalePT2 = Real(0);
         Real delta2 = Real(0), scale2 = Real(0);
         for (Eigen::Index j = 0; j < nNI; ++j) {
+            const Real contactMu = PerContact ? coefficients[j].mu : mu;
+            const Real contactEpsilonN = PerContact ? coefficients[j].epsilonN : epsilonN;
+            const Real contactEpsilonT = PerContact ? coefficients[j].epsilonT : epsilonT;
             const Real oldPN = PN(j);
             const Real oldPT1 = PT(j, 0), oldPT2 = PT(j, 1);
             Real oldPR1 = Real(0), oldPR2 = Real(0);
             const Real gammaN = WN.col(j).dot(uE);
             const Real gammaT1 = WT1.col(j).dot(uE);
             const Real gammaT2 = WT2.col(j).dot(uE);
-            const Real xiN = zeroRestitution ? gammaN : gammaN + epsilonN * gammaNA(j);
-            const Real xiT1 = zeroRestitution ? gammaT1 : gammaT1 + epsilonT * gammaT1A(j);
-            const Real xiT2 = zeroRestitution ? gammaT2 : gammaT2 + epsilonT * gammaT2A(j);
+            const Real xiN = zeroRestitution ? gammaN : gammaN + contactEpsilonN * gammaNA(j);
+            const Real xiT1 = zeroRestitution ? gammaT1 : gammaT1 + contactEpsilonT * gammaT1A(j);
+            const Real xiT2 = zeroRestitution ? gammaT2 : gammaT2 + contactEpsilonT * gammaT2A(j);
 
             Real newPN, newPT1, newPT2;
             Real newPR1 = Real(0), newPR2 = Real(0);
             if constexpr (RollingEnabled) {
+                const Real contactMuR = PerContact ? coefficients[j].muR : muR;
                 oldPR1 = ws.PRsub(j, 0);
                 oldPR2 = ws.PRsub(j, 1);
                 const Real gammaR1 = ws.WR1.col(j).dot(uE);
                 const Real gammaR2 = ws.WR2.col(j).dot(uE);
                 // Joint projection needs this shift to avoid normal dilatancy.
                 newPN = oldPN - r * (xiN
-                    + mu * std::hypot(xiT1, xiT2)
-                    + muR * std::hypot(gammaR1, gammaR2));
+                    + contactMu * std::hypot(xiT1, xiT2)
+                    + contactMuR * std::hypot(gammaR1, gammaR2));
                 newPT1 = oldPT1 - r * xiT1;
                 newPT2 = oldPT2 - r * xiT2;
                 newPR1 = oldPR1 - r * gammaR1;
                 newPR2 = oldPR2 - r * gammaR2;
                 project_rolling_friction_cone(
-                    newPN, newPT1, newPT2, newPR1, newPR2, mu, muR);
+                    newPN, newPT1, newPT2, newPR1, newPR2, contactMu, contactMuR);
             }
             else {
                 // Separate projections already encode non-associated Coulomb
@@ -224,8 +256,8 @@ inline JorProjectResult jor_project(ContactSolverWorkspace& ws,
                 newPT1 = oldPT1 - rT * xiT1;
                 newPT2 = oldPT2 - rT * xiT2;
                 const Real normT = std::hypot(newPT1, newPT2);
-                if (normT > mu * newPN && normT > Real(0)) {
-                    const Real scale = mu * newPN / normT;
+                if (normT > contactMu * newPN && normT > Real(0)) {
+                    const Real scale = contactMu * newPN / normT;
                     newPT1 *= scale;
                     newPT2 *= scale;
                 }

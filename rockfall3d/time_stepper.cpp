@@ -1,5 +1,6 @@
 #include "time_stepper.hpp"
 #include "trajectory_recorder.hpp"
+#include "obstacle_contacts.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -96,6 +97,8 @@ TimeStepperRunSummary run_core(const TimeStepper& stepper,
     workspace.terrain.ensureVertexCapacity(rock.nVert());
     workspace.terrain.ensureContactCapacity(rock.nVert());
     workspace.solver.ensureContactCapacity(rock.nVert());
+    const bool hasObstacles=stepper.obstacles && !stepper.obstacles->empty();
+    if (hasObstacles) workspace.obstacles.beginTrajectory();
 
     while (t < tEnd && stepIdx < maxSteps)
     {
@@ -136,7 +139,20 @@ TimeStepperRunSummary run_core(const TimeStepper& stepper,
 
         Vec6 uE;
         bool hasActiveTerrainContact = false;
-        if (query.contactCount > 0)
+        if (hasObstacles) {
+            const Real energy=stepper.obstacles->hasEnergyThreshold()
+                ? Real(0.5)*(rock.mass()*uA.head<3>().squaredNorm()+uA.tail<3>().dot(rock.inertiaK()*uA.tail<3>())) : Real(0);
+            stepper.obstacles->query(stepper.obstacleRockIndex,AIK,xM,energy,workspace.obstacles);
+        }
+        if (hasObstacles && !workspace.obstacles.contacts.empty()) {
+            const auto solve=solve_mixed_contacts<RollingEnabled>(*stepper.obstacles,rock,AIK,query.contactCount,
+                workspace.terrain,workspace.obstacles,workspace.solver,workspace.contactCoefficients,PN,PT,PR,
+                freeStep.mobility,freeStep.velocity,uA,mu,muR,stepper.epsilonN,stepper.epsilonT,
+                stepper.solverType==ContactSolverType::SorProx,stepper.alpha,stepper.atol,stepper.rtol,stepper.maxiter);
+            if (!solve.converged) { summary.stopReason=TimeStepperStopReason::SolverNonConvergence; break; }
+            uE=solve.velocity; hasActiveTerrainContact=solve.activeTerrain;
+        }
+        else if (query.contactCount > 0)
         {
             // Build normal / tangential contact operators for the active
             // contact vertices only, then solve the proximal contact step.
@@ -226,6 +242,8 @@ TimeStepperRunSummary run_core(const TimeStepper& stepper,
 
         t += stepDt;
         ++stepIdx;
+        if (hasObstacles && stepper.obstacleContactLog)
+            write_obstacle_contacts(*stepper.obstacleContactLog,stepper.obstacleRunIndex,t,AIK,workspace.obstacles);
 
         summary.tFinal = t;
         summary.acceptedSteps = stepIdx;

@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 
+option(ROCKFALL3D_WITH_OBSTACLES "Build static obstacle collision support" ON)
+if(ROCKFALL3D_WITH_OBSTACLES)
+    list(APPEND VCPKG_MANIFEST_FEATURES obstacles)
+endif()
+
 project(rockfall3d VERSION 0.1.0 LANGUAGES CXX)
 
 include(CTest)
@@ -18,6 +23,7 @@ add_custom_target(rockfall3d_interface_metadata
         "-DROCKFALL3D_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
         "-DROCKFALL3D_GENERATED_DIR=${interface_generated_dir}"
         "-DROCKFALL3D_VERSION=${PROJECT_VERSION}"
+        "-DROCKFALL3D_WITH_OBSTACLES=${ROCKFALL3D_WITH_OBSTACLES}"
         "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenerateInterface.cmake"
     BYPRODUCTS "${interface_generated_dir}/interface_description.hpp"
@@ -79,6 +85,17 @@ else()
     target_link_libraries(rockfall3d PRIVATE Eigen3::Eigen)
 endif()
 
+add_library(rockfall3d_obstacles STATIC rockfall3d/obstacle_collision.cpp)
+target_include_directories(rockfall3d_obstacles PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/rockfall3d)
+target_link_libraries(rockfall3d_obstacles PUBLIC Eigen3::Eigen)
+if(ROCKFALL3D_WITH_OBSTACLES)
+    find_package(Bullet CONFIG REQUIRED)
+    target_compile_definitions(rockfall3d_obstacles PRIVATE ROCKFALL3D_WITH_OBSTACLES BT_USE_DOUBLE_PRECISION)
+    target_include_directories(rockfall3d_obstacles SYSTEM PRIVATE ${BULLET_INCLUDE_DIRS})
+    target_link_libraries(rockfall3d_obstacles PRIVATE BulletCollision LinearMath)
+endif()
+target_link_libraries(rockfall3d PRIVATE rockfall3d_obstacles)
+
 if(BUILD_TESTING)
     add_test(NAME interface_description_tests
         COMMAND "${CMAKE_COMMAND}"
@@ -135,6 +152,28 @@ if(BUILD_TESTING)
     target_link_libraries(seed_config_tests PRIVATE Eigen3::Eigen)
     add_test(NAME seed_config_tests COMMAND seed_config_tests
         "${CMAKE_CURRENT_BINARY_DIR}/seed config test/$<CONFIG>")
+
+    add_executable(contact_parameters_tests tests/contact_parameters_tests.cpp)
+    target_link_libraries(contact_parameters_tests PRIVATE rockfall3d_obstacles)
+    add_test(NAME contact_parameters_tests COMMAND contact_parameters_tests)
+
+    add_executable(obstacle_io_tests tests/obstacle_io_tests.cpp)
+    target_link_libraries(obstacle_io_tests PRIVATE rockfall3d_obstacles)
+    add_test(NAME obstacle_io_tests COMMAND obstacle_io_tests "${CMAKE_CURRENT_BINARY_DIR}/obstacle io test/$<CONFIG>")
+
+    if(ROCKFALL3D_WITH_OBSTACLES)
+        add_executable(obstacle_tests tests/obstacle_tests.cpp rockfall3d/rock.cpp
+            rockfall3d/terrain.cpp rockfall3d/roughness.cpp rockfall3d/time_stepper.cpp)
+        target_include_directories(obstacle_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/rockfall3d/external/quickhull/include)
+        target_link_libraries(obstacle_tests PRIVATE rockfall3d_obstacles)
+        add_test(NAME obstacle_tests COMMAND obstacle_tests)
+        add_test(NAME obstacle_demo_tests
+            COMMAND "${CMAKE_COMMAND}"
+                "-DEXECUTABLE=$<TARGET_FILE:rockfall3d>"
+                "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/sample_data/obstacle_demo"
+                "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/obstacle demo test/$<CONFIG>"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/obstacle_demo_test.cmake")
+    endif()
 endif()
 
 if(ROCKFALL3D_WITH_GDAL)

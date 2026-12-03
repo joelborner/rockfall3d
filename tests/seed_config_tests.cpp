@@ -75,6 +75,24 @@ int main(int argc, char** argv)
         try { load("<release list=\"points.txt\"/><starts list=\"points.txt\"/>", "", ""); }
         catch (const std::runtime_error&) { rejected = true; }
         check(rejected, "ambiguous release/starts definitions accepted");
+        config=load("<release list=\"points.txt\"/>","",
+            "<obstacles grid_cell_size=\"7\" tree_sides=\"16\" contact_log=\"true\">"
+            "<trees list=\"a.txt\"/><trees list=\"b.txt\"/><custom list=\"objects.txt\"/></obstacles>");
+        check(config.obstacles.treeLists.size()==2 && config.obstacles.customLists.size()==1
+            && config.obstacles.contactLog && config.obstacles.gridCellSize==7 && config.obstacles.treeSides==16,
+            "obstacle lists/settings not parsed");
+        check(config.obstacles.customLists[0]==(directory/"objects.txt").lexically_normal(),
+            "obstacle list paths must resolve relative to XML");
+        for (const std::string block:{
+            "<obstacles grid_cell_size=\"0\"/>", "<obstacles tree_sides=\"3\"/>",
+            "<obstacles contact_log=\"maybe\"/>", "<obstacles typo=\"1\"/>",
+            "<obstacles/><obstacles/>", "<obstacles><tree list=\"a\"/></obstacles>",
+            "<obstacles><trees list=\"\"/></obstacles>", "<obstacles>"}) {
+            bool invalid=false;
+            try { load("<release list=\"points.txt\"/>","",block); }
+            catch (const std::runtime_error&) { invalid=true; }
+            check(invalid,"invalid obstacle XML accepted");
+        }
         return 0;
     }
     catch (const std::exception& error) {

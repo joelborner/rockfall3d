@@ -474,6 +474,17 @@ int run_batch_threaded(const BatchSimulationConfig& cfg,
     }
 
     const std::vector<SimulationJob> jobs = build_jobs(cfg);
+    std::unique_ptr<ObstacleScene> obstacleScene;
+    if (!cfg.obstacles.treeLists.empty() || !cfg.obstacles.customLists.empty()) {
+        if (!ObstacleScene::supported())
+            throw std::runtime_error("this executable was built without obstacle support");
+        std::vector<MatX> collisionRocks;
+        collisionRocks.reserve(rockTemplates.size());
+        for (const auto& rock : rockTemplates) collisionRocks.push_back(rock.verticesK());
+        obstacleScene=std::make_unique<ObstacleScene>(load_obstacle_definitions(cfg.obstacles,dem),collisionRocks,cfg.obstacles);
+        obstacleScene->writeScene(cfg.outputDir,dem.projectionWkt);
+        std::cout<<"Loaded "<<obstacleScene->size()<<" static obstacles\n";
+    }
     const std::size_t totalRuns = jobs.size();
     const std::optional<RasterGridGeometry> rasterGrid = cfg.rasterOutput.has_value()
         ? std::optional<RasterGridGeometry>(make_raster_grid_geometry(dem, cfg.rasterOutput->resolution))
@@ -481,6 +492,19 @@ int run_batch_threaded(const BatchSimulationConfig& cfg,
     std::vector<std::string> manifestLines(totalRuns);
     std::vector<MemoryRasterWorkerResult> rasterBuffers(threadCount);
     std::vector<DepositionPointRecord> depositionRecords(totalRuns);
+    // Open optional logs before starting workers so setup failures are reported
+    // by main rather than escaping a thread and terminating the process.
+    std::vector<std::unique_ptr<std::ofstream>> obstacleContactLogs(threadCount);
+    if (obstacleScene && !obstacleScene->empty() && cfg.obstacles.contactLog) {
+        for (std::uint32_t i=0;i<threadCount;++i) {
+            std::ostringstream fileName;
+            fileName<<"obstacle_contacts_"<<std::setw(3)<<std::setfill('0')<<i+1<<".csv";
+            auto log=std::make_unique<std::ofstream>(cfg.outputDir/fileName.str());
+            if (!*log) throw std::runtime_error("cannot open obstacle contact log");
+            write_obstacle_contact_header(*log);
+            obstacleContactLogs[i]=std::move(log);
+        }
+    }
     std::atomic<std::size_t> nextJob{ 0 };
     std::atomic<std::size_t> finishedJobs{ 0 };
     std::atomic<std::size_t> completedJobs{ 0 };
@@ -528,6 +552,10 @@ int run_batch_threaded(const BatchSimulationConfig& cfg,
         // One workspace and one optional recorder shard per worker thread.
         TimeStepper step = make_time_stepper(cfg);
         TimeStepperWorkspace workspace;
+        if (obstacleScene && !obstacleScene->empty()) {
+            step.obstacles=obstacleScene.get();
+            step.obstacleContactLog=obstacleContactLogs[threadIndex].get();
+        }
         std::unique_ptr<TrajectoryRecorder> trajectoryRecorder;
         if (cfg.output.enabled) {
             if (cfg.output.format == OutputFormat::Binary) {
@@ -559,6 +587,8 @@ int run_batch_threaded(const BatchSimulationConfig& cfg,
             }
 
             const SimulationJob& job = jobs[jobIdx];
+            step.obstacleRockIndex=job.rockIndex;
+            step.obstacleRunIndex=job.runIndex;
             const Rock& rockTemplate = rockTemplates[job.rockIndex];
             const fs::path& rockPath = rockTemplatePaths[job.rockIndex];
             const StartPoint& startPoint = cfg.startPoints[job.startIndex];

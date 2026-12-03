@@ -1,0 +1,23 @@
+{
+  "element": "obstacles",
+  "tree_element": "trees",
+  "custom_element": "custom",
+  "list_attribute": "list",
+  "multiple_sources": true,
+  "forest_generation": false,
+  "normal_restitution_only": true,
+  "tree_columns": ["x", "y", "height", "diameter_base", "diameter_top", "mu", "energy_threshold", "restitution"],
+  "list_format": "whitespace",
+  "list_header": false,
+  "custom_columns": ["shape", "x", "y", "mu", "energy_threshold", "restitution"],
+  "custom_path_quoting": "double_quotes_literal_backslashes",
+  "custom_placement": "xy_origin_at_dem_elevation_unrotated",
+  "parameters": [
+    {"id": "grid_cell_size", "label": "Spatial grid size", "type": "number", "unit": "m", "initial_value": 10, "exclusiveMinimum": 0, "target": "advanced_controls", "ui": {"group": {"id": "obstacles", "title": "Obstacles", "order": 60}}},
+    {"id": "tree_sides", "label": "Tree polygon sides", "type": "integer", "unit": "1", "initial_value": 32, "minimum": 8, "maximum": 256, "target": "forest"},
+    {"id": "contact_log", "label": "Write obstacle contact log", "type": "boolean", "initial_value": false, "target": "advanced_controls", "ui": {"group": {"id": "obstacles", "title": "Obstacles", "order": 60}}}
+  ],
+  "scene_output": "obstacle_scene.csv",
+  "contact_output_pattern": "obstacle_contacts_NNN.csv",
+  "energy_policy": "incoming_total_kinetic_energy_cutoff_per_step_zero_is_unlimited"
+}

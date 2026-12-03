@@ -9,7 +9,7 @@
     "description_id": "sha256:@ENGINE_DESCRIPTION_HASH@"
   },
   "managed_domains": ["rock.models", "rock.properties", "release.settings", "simulation", "numerics", "terrain.interactions", "terrain.roughness", "debug", "outputs"],
-  "inputs": {"release": {"element": "release", "list_attribute": "list"}},
+  "inputs": {"release": {"element": "release", "list_attribute": "list"}@OBSTACLE_INPUT_JSON@},
   "sections": [
     {
       "id": "rock_properties", "domain": "rock.properties", "target": "rock", "title": "Rock Properties", "order": 10,

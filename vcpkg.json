@@ -3,6 +3,12 @@
   "name": "rockfall3d",
   "version-string": "0.1.0",
   "builtin-baseline": "6df3270abdba60f18ec48308dbd72ece94729e1e",
+  "features": {
+    "obstacles": {
+      "description": "Static obstacle collision detection in double precision",
+      "dependencies": [{"name": "bullet3", "default-features": false, "features": ["double-precision"]}]
+    }
+  },
   "dependencies": [
     "eigen3",
     {
