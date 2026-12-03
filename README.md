@@ -227,7 +227,7 @@ Required attributes:
 |---|---|
 | `list` | Path to the rock list file (`.txt`) |
 | `density` | Rock density in `kg/m^3` |
-| `random_orientations` | Number of random orientations per rock/start point |
+| `random_orientations` | Orientations per rock/release point: `1` uses the identity quaternion `(1, 0, 0, 0)`; larger counts use random orientations |
 
 ### `<release/>`
 
@@ -244,6 +244,10 @@ Optional attributes:
 | `seed` | Legacy simulation seed if provided, otherwise random device | Random orientation seed, unsigned integer from `0` to `18446744073709551615` |
 
 `<starts/>` remains accepted as a legacy alias. Do not specify both tags.
+
+When `random_orientations="1"`, every rock/release point uses the identity
+orientation, independent of the orientation seed. With larger counts, all
+orientations remain seeded random samples, including the first one.
 
 ### `<simulation/>`
 

@@ -359,13 +359,13 @@ public:
 InitialPoseResult make_initial_pose(const Terrain& dem,
     const Rock& rock,
     const StartPoint& startPoint,
+    std::uint32_t orientationCount,
     std::uint64_t orientationSeed,
     std::size_t globalRunIndex,
     TerrainQueryWorkspace& terrainWorkspace)
 {
-    // pseudo-random initial orientation. Reproducible with same seed.
-    std::mt19937_64 rng(splitmix64(orientationSeed ^ (globalRunIndex + 1)));
-    const auto q = make_random_quaternion_wxyz(rng);
+    const auto q = make_release_quaternion_wxyz(orientationCount,
+        splitmix64(orientationSeed ^ (globalRunIndex + 1)));
 
     Quat quatK(q(0), q(1), q(2), q(3));
     quatK.normalize();
@@ -607,6 +607,7 @@ int run_batch_threaded(const BatchSimulationConfig& cfg,
                     dem,
                     rockTemplate,
                     startPoint,
+                    cfg.randomOrientations,
                     orientationSeed,
                     job.runIndex,
                     workspace.terrain);

@@ -618,6 +618,18 @@ inline Eigen::Matrix<Real, 4, 1> make_random_quaternion_wxyz(std::mt19937_64& ge
     return (Eigen::Matrix<Real, 4, 1>() << qw, qx, qy, qz).finished();
 }
 
+/// One requested orientation means identity; larger counts use the existing
+/// random sampler. trajectorySeed is the already mixed per-trajectory seed.
+inline Eigen::Matrix<Real, 4, 1> make_release_quaternion_wxyz(
+    std::uint32_t orientationCount, std::uint64_t trajectorySeed)
+{
+    if (orientationCount == 1) {
+        return (Eigen::Matrix<Real, 4, 1>() << 1, 0, 0, 0).finished();
+    }
+    std::mt19937_64 rng(trajectorySeed);
+    return make_random_quaternion_wxyz(rng);
+}
+
 inline BatchSimulationConfig load_batch_simulation_config(const fs::path& configPath)
 {
     BatchSimulationConfig cfg;

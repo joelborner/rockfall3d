@@ -23,6 +23,22 @@ int main(int argc, char** argv)
 {
     if (argc != 2) return 1;
     try {
+        const auto identity=(Eigen::Matrix<Real,4,1>()<<1,0,0,0).finished();
+        for (std::uint64_t seed:{std::uint64_t(0),std::uint64_t(12345),
+            std::numeric_limits<std::uint64_t>::max()}) {
+            const auto single=make_release_quaternion_wxyz(1,seed);
+            check((single.array()==identity.array()).all(),
+                "one release orientation must be exactly identity for every seed");
+            for (std::uint32_t count:{2u,3u,100u}) {
+                std::mt19937_64 rng(seed);
+                const auto expected=make_random_quaternion_wxyz(rng);
+                const auto actual=make_release_quaternion_wxyz(count,seed);
+                check((actual.array()==expected.array()).all(),
+                    "multiple release orientations must preserve the existing random sampler");
+                check(std::abs(actual.squaredNorm()-Real(1))<Real(1e-12),
+                    "random release orientation must remain a unit quaternion");
+            }
+        }
         const fs::path directory(argv[1]);
         fs::create_directories(directory);
         write_file(directory / "rocks.txt", "unused.pts\n");

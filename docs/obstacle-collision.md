@@ -142,17 +142,18 @@ repository root:
 The 80-by-80 ASCII DEM has 1 m spacing, local origin `(0,0)` and elevation zero;
 its `.asc` loader needs no GDAL. `cube.pts` is a 1 m cube of density 2500 kg/m3
 (mass 2500 kg). Release rows `(15,15,0,3)` and `(30,30,0,3)` use 3 m clearance
-above terrain after random orientation, not absolute COM elevation 3 m.
+above terrain with the identity orientation, not absolute COM elevation 3 m.
 
 The trunk is offset to `(15.6,15)`, height 5 m, base/top diameters 0.6/0.2 m;
-the release is not on its axis. Close trunk contact depends on initial orientation
-and can occur early because the trunk extends above the release. This is not a
+the release is not on its axis. Close trunk contact can occur immediately because
+the trunk extends above the release. This is not a
 guaranteed-clearance or exact-contact-count fixture. The slab is centred at
 `(30,30)`, extends 4 m by 4 m, and spans absolute z=0 to z=1. Its deliberately
 non-centred local z coordinates demonstrate that PTS geometry is not recentered.
 The second cube falls onto its elevated top in custom/all scenarios.
 
-All scenarios use fixed release seed 12345, one orientation per release, zero
+All scenarios specify release seed 12345 and one orientation per release, so
+the initial quaternion is identity and the orientation seed is unused. They use zero
 normal/tangential terrain restitution, zero obstacle normal restitution, SOR
 alpha 0.7, maxiter 10000 and at most 2 s. Text trajectories include time, position,
 quaternion, velocities and translational/rotational/total kinetic energy. No

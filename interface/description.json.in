@@ -24,7 +24,7 @@
       "ui": {"group": {"id": "orientations", "title": "Release Orientations", "order": 10}},
       "optional": false, "enabled_by_default": true,
       "parameters": [
-        {"id": "random_orientations", "label": "Random orientations per release point", "type": "integer", "unit": "1", "initial_value": 10, "required": true, "minimum": 1, "maximum": 4294967295, "binding": "random_orientations", "xml": {"attribute": "random_orientations"}}
+        {"id": "random_orientations", "label": "Random orientations per release point", "description": "One uses the identity quaternion (1, 0, 0, 0). Larger counts use seeded random initial orientations.", "type": "integer", "unit": "1", "initial_value": 10, "required": true, "minimum": 1, "maximum": 4294967295, "binding": "random_orientations", "xml": {"attribute": "random_orientations"}}
       ],
       "rules": [], "xml": {"parent_path": [], "element": "rocks", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
     },
@@ -33,7 +33,7 @@
       "ui": {"group": {"id": "orientations", "title": "Release Orientations", "order": 10}},
       "optional": false, "enabled_by_default": true,
       "parameters": [
-        {"id": "orientation_seed", "label": "Orientation seed (empty for random)", "type": "integer", "unit": "1", "initial_value": 12345, "required": false, "parser_default": null, "nullable": true, "minimum": 0, "maximum": 18446744073709551615, "binding": "orientation_seed", "xml": {"attribute": "seed"}}
+        {"id": "orientation_seed", "label": "Orientation seed (empty for random)", "description": "Controls random initial orientations only when random_orientations is greater than one. A count of one always uses identity.", "type": "integer", "unit": "1", "initial_value": 12345, "required": false, "parser_default": null, "nullable": true, "minimum": 0, "maximum": 18446744073709551615, "binding": "orientation_seed", "xml": {"attribute": "seed"}}
       ],
       "rules": [], "xml": {"parent_path": [], "element": "release", "mode": "merge", "emit_when": "enabled", "cardinality": "zero_or_one"}
     },
